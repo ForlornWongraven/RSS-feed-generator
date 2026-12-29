@@ -26,7 +26,7 @@ except ImportError:
 
 SOURCE_URL = os.environ.get(
     "SOURCE_URL",
-    "https://www.farming-simulator.com/mods.php?title=fs2025&filter=crossplay&page=0",
+    "https://www.farming-simulator.com/mods.php?title=fs2025&filter=crossplay",
 )
 FEED_TITLE = os.environ.get("FEED_TITLE", "FS25 ModHub Crossplay (Neu & Updates)")
 FEED_LINK = os.environ.get("FEED_LINK", SOURCE_URL)
