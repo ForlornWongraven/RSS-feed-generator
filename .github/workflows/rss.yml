@@ -4,7 +4,7 @@ on:
   schedule:
     # GitHub cron uses UTC; this covers 15:00-19:00 Europe/Berlin in both CET and CEST.
     # The script's Berlin-time guard skips boundary runs outside that local window.
-    - cron: '*/30 13-18 * * 1-5'
+    - cron: '*/30 13-19 * * 1-5'
   workflow_dispatch: 
 
 permissions:
@@ -20,6 +20,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Check Europe/Berlin workweek window (15:00-19:00)
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          dow=$(TZ=Europe/Berlin date +%u)   # 1=Mo .. 7=So
+          hm=$(TZ=Europe/Berlin date +%H%M)   # z. B. 1530, 1900
+
+          if [ "$dow" -gt 5 ] || [ "$hm" -lt 1500 ] || [ "$hm" -gt 1900 ]; then
+            echo "Außerhalb des Fensters (Europe/Berlin $(TZ=Europe/Berlin date '+%a %H:%M')) – breche ab."
+            exit 0
+          fi
 
       - name: Set up Python with pip cache
         uses: actions/setup-python@v5
