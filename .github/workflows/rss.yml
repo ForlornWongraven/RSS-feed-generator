@@ -110,7 +110,7 @@ jobs:
 
       - name: Commit and push changes if any
         run: |
-          if git diff --quiet -- data/state.json data/status.json; then
+          if git diff --quiet -- data/state.json data/status.json docs/feed.xml; then
             echo "Keine Änderungen an state.json, status.json oder feed.xml."
             exit 0
           fi
