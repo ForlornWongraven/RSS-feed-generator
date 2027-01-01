@@ -2,10 +2,11 @@ name: Build RSS Feed
 
 on:
   schedule:
-    # GitHub cron uses UTC; this covers 15:00-19:00 Europe/Berlin in both CET and CEST.
-    # The script's Berlin-time guard skips boundary runs outside that local window.
-    - cron: '*/30 13-19 * * 1-5'
-  workflow_dispatch: 
+    # Werktags 15-19 Uhr MEZ (UTC+1) -> 14:00-18:00 UTC
+    - cron: "0,30 14-18 * * 1-5"
+    # Werktags 15-19 Uhr MESZ (UTC+2) -> 13:00-17:00 UTC
+    - cron: "0,30 13-17 * * 1-5"
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -27,10 +28,12 @@ jobs:
           set -euo pipefail
           dow=$(TZ=Europe/Berlin date +%u)   # 1=Mo .. 7=So
           hm=$(TZ=Europe/Berlin date +%H%M)   # z. B. 1530, 1900
+
           if [ "$dow" -gt 5 ] || [ "$hm" -lt 1500 ] || [ "$hm" -gt 1900 ]; then
             echo "Außerhalb des Fensters (Europe/Berlin $(TZ=Europe/Berlin date '+%a %H:%M')) – breche ab."
             exit 0
           fi
+
       - name: Set up Python with pip cache
         uses: actions/setup-python@v5
         with:
@@ -61,39 +64,87 @@ jobs:
             echo "Keine docs/feed.xml vorhanden – überspringe Validierung."
             exit 0
           fi
+
           python3 - <<'EOF'
+          import re
           import xml.etree.ElementTree as ET
           from pathlib import Path
+
+          ns = {"dc": "http://purl.org/dc/elements/1.1/"}
           feed_path = Path("docs/feed.xml")
           tree = ET.parse(feed_path)
           root = tree.getroot()
+
           if root.tag != "rss":
               raise SystemExit(f"Ungültiges Root-Element: {root.tag}")
+
           channel = root.find("channel")
           if channel is None:
               raise SystemExit("Fehlendes <channel>-Element.")
+
           if not (channel.findtext("title") or "").strip():
               raise SystemExit("Fehlendes oder leeres <channel><title>.")
+
           items = channel.findall("item")
+          creators_present = 0
+          warnings = 0
+
           for idx, item in enumerate(items, start=1):
               title = (item.findtext("title") or "").strip()
               link = (item.findtext("link") or "").strip()
               guid = (item.findtext("guid") or "").strip()
+              desc = item.findtext("description") or ""
               if not title and not link:
                   raise SystemExit(f"Item #{idx} hat weder <title> noch <link>.")
               if not guid:
                   raise SystemExit(f"Item #{idx} hat keine <guid>.")
-          print(f"OK: docs/feed.xml ist valides RSS-XML ({len(items)} Items).")
+
+              creator_els = item.findall("dc:creator", ns)
+              if len(creator_els) > 1:
+                  warnings += 1
+                  print(f"WARNUNG: Item #{idx} hat mehr als ein <dc:creator>.")
+
+              if creator_els:
+                  creator_text = (creator_els[0].text or "").strip()
+                  if not creator_text:
+                      warnings += 1
+                      print(f"WARNUNG: Item #{idx} hat ein leeres <dc:creator>.")
+                  else:
+                      creators_present += 1
+              elif re.search(r"<strong>\s*Autor:\s*</strong>\s*[^<\s]", desc):
+                  warnings += 1
+                  print(
+                      f"WARNUNG: Item #{idx} nennt einen Autor in <description>, aber <dc:creator> fehlt."
+                  )
+
+          print(
+              f"OK: docs/feed.xml ist valides RSS-XML "
+              f"({len(items)} Items, {creators_present} mit <dc:creator>, {warnings} Warnungen)."
+          )
           EOF
+
+      - name: Update status badge JSON
+        run: |
+          mkdir -p data
+          ts=$(TZ=Europe/Berlin date '+%Y-%m-%d %H:%M %Z')
+          cat <<EOF > data/status.json
+          {
+            "schemaVersion": 1,
+            "label": "last ok",
+            "message": "${ts}",
+            "color": "brightgreen"
+          }
+          EOF
+
       - name: Commit and push changes if any
         run: |
-          if git diff --quiet -- data/state.json docs/feed.xml; then
-            echo "Keine Änderungen an state.json oder feed.xml."
+          if git diff --quiet -- data/state.json data/status.json docs/feed.xml; then
+            echo "Keine Änderungen an state.json, status.json oder feed.xml."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/state.json docs/feed.xml
-          git commit -m "chore(rss): add new items"
+          git add data/state.json data/status.json docs/feed.xml
+          git commit -m "chore(rss): update feed and status"
           git pull --rebase --autostash origin HEAD
           git push
