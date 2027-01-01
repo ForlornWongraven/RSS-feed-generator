@@ -94,6 +94,19 @@ jobs:
 
           print(f"OK: docs/feed.xml ist valides RSS-XML ({len(items)} Items).")
           EOF
+      
+      - name: Update status badge JSON
+        run: |
+          mkdir -p data
+          ts=$(TZ=Europe/Berlin date '+%Y-%m-%d %H:%M %Z')
+          cat <<EOF > data/status.json
+          {
+            "schemaVersion": 1,
+            "label": "last ok",
+            "message": "${ts}",
+            "color": "brightgreen"
+          }
+          EOF
 
       - name: Commit and push changes if any
         run: |
