@@ -148,7 +148,10 @@ def parse_items(html_text: str, page_url: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
 
-    anchors = soup.select('a[href*="mod_detail.php"]')
+    anchors = [
+        a for a in soup.select("a[href]")
+        if re.search(r"(?:mod(?:_detail)?\.php\?[^\"']*mod_id=\d+|mod_id=\d+)", (a.get("href") or ""))
+    ]
     for anchor in anchors:
         href = (anchor.get("href") or "").strip()
         mod_id = extract_mod_id(href)
@@ -191,8 +194,11 @@ def parse_items(html_text: str, page_url: str) -> list[dict[str, Any]]:
     if items:
         return items
 
-    # Fallback regex if DOM anchors were not matched cleanly
-    for match in re.finditer(r'href=["\']([^"\']*mod_detail\.php\?[^"\']*mod_id=\d+[^"\']*)["\']', html_text):
+    # Fallback regex for mod.php / mod_detail.php links with mod_id
+    for match in re.finditer(
+        r'href=["\']([^"\']*mod(?:_detail)?\.php\?[^"\']*mod_id=\d+[^"\']*)["\']',
+        html_text,
+    ):
         href = html.unescape(match.group(1))
         mod_id = extract_mod_id(href)
         if not mod_id or mod_id in seen_ids:
@@ -212,7 +218,7 @@ def parse_items(html_text: str, page_url: str) -> list[dict[str, Any]]:
         )
 
     return items
-
+    
 
 def load_state(path: Path) -> dict[str, Any]:
     if not path.exists():
