@@ -94,6 +94,21 @@ def fetch_html(url: str) -> tuple[str, str]:
     """Fetch HTML with retries, backoff, and Retry-After handling."""
     last_error: Exception | None = None
 
+    req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": USER_AGENT,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "Accept-Language": "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7",
+                "Referer": SOURCE_URL or DEFAULT_REFERER,
+                "Upgrade-Insecure-Requests": "1",
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "same-origin",
+                "Sec-Fetch-User": "?1",
+            },
+        )
+
     for attempt in range(1, HTTP_RETRIES + 1):
         req = urllib.request.Request(
             url,
