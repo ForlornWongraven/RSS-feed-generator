@@ -7,7 +7,7 @@ Automatisch generierter RSS-2.0-Feed für neue Mods und Updates im **FS25 ModHub
 
 ## Feed-URL
 
-- **RSS-Feed:** `https://ForlornWongraven.github.io/RSS-feed-generator/feed.xml` (bzw. `docs/feed.xml` im Repository)
+- **RSS-Feed:** `https://ForlornWongraven.github.io/RSS-feed-generator/docs/feed.xml` (bzw. `docs/feed.xml` im Repository)
 
 ## Funktionsweise
 
