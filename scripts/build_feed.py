@@ -20,6 +20,13 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+DEFAULT_REFERER = "https://www.farming-simulator.com/"
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/131.0.0.0 Safari/537.36"
+)
+
 SOURCE_URL = os.getenv(
     "SOURCE_URL",
     "https://www.farming-simulator.com/mods.php?title=fs2025&filter=crossplay&page=0",
