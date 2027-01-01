@@ -110,13 +110,13 @@ jobs:
 
       - name: Commit and push changes if any
         run: |
-          if git diff --quiet -- data/state.json docs/feed.xml; then
-            echo "Keine Änderungen an state.json oder feed.xml."
+          if git diff --quiet -- data/state.json data/status.json docs/feed.xml; then
+            echo "Keine Änderungen an state.json, status.json oder feed.xml."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/state.json docs/feed.xml
-          git commit -m "chore(rss): add new items"
+          git add data/state.json data/status.json docs/feed.xml
+          git commit -m "chore(rss): update feed and status"
           git pull --rebase --autostash origin HEAD
           git push
