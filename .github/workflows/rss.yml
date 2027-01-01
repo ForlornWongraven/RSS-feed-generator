@@ -27,12 +27,10 @@ jobs:
           set -euo pipefail
           dow=$(TZ=Europe/Berlin date +%u)   # 1=Mo .. 7=So
           hm=$(TZ=Europe/Berlin date +%H%M)   # z. B. 1530, 1900
-
           if [ "$dow" -gt 5 ] || [ "$hm" -lt 1500 ] || [ "$hm" -gt 1900 ]; then
             echo "Außerhalb des Fensters (Europe/Berlin $(TZ=Europe/Berlin date '+%a %H:%M')) – breche ab."
             exit 0
           fi
-
       - name: Set up Python with pip cache
         uses: actions/setup-python@v5
         with:
@@ -63,25 +61,19 @@ jobs:
             echo "Keine docs/feed.xml vorhanden – überspringe Validierung."
             exit 0
           fi
-
           python3 - <<'EOF'
           import xml.etree.ElementTree as ET
           from pathlib import Path
-
           feed_path = Path("docs/feed.xml")
           tree = ET.parse(feed_path)
           root = tree.getroot()
-
           if root.tag != "rss":
               raise SystemExit(f"Ungültiges Root-Element: {root.tag}")
-
           channel = root.find("channel")
           if channel is None:
               raise SystemExit("Fehlendes <channel>-Element.")
-
           if not (channel.findtext("title") or "").strip():
               raise SystemExit("Fehlendes oder leeres <channel><title>.")
-
           items = channel.findall("item")
           for idx, item in enumerate(items, start=1):
               title = (item.findtext("title") or "").strip()
@@ -91,32 +83,17 @@ jobs:
                   raise SystemExit(f"Item #{idx} hat weder <title> noch <link>.")
               if not guid:
                   raise SystemExit(f"Item #{idx} hat keine <guid>.")
-
           print(f"OK: docs/feed.xml ist valides RSS-XML ({len(items)} Items).")
           EOF
-      
-      - name: Update status badge JSON
-        run: |
-          mkdir -p data
-          ts=$(TZ=Europe/Berlin date '+%Y-%m-%d %H:%M %Z')
-          cat <<EOF > data/status.json
-          {
-            "schemaVersion": 1,
-            "label": "last ok",
-            "message": "${ts}",
-            "color": "brightgreen"
-          }
-          EOF
-
       - name: Commit and push changes if any
         run: |
-          # if git diff --quiet -- data/state.json data/status.json docs/feed.xml; then
-          #  echo "Keine Änderungen an state.json, status.json oder feed.xml."
-          #  exit 0
-          # fi
+          if git diff --quiet -- data/state.json docs/feed.xml; then
+            echo "Keine Änderungen an state.json oder feed.xml."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/state.json data/status.json docs/feed.xml
-          git commit -m "chore(rss): update feed and status"
+          git add data/state.json docs/feed.xml
+          git commit -m "chore(rss): add new items"
           git pull --rebase --autostash origin HEAD
           git push
